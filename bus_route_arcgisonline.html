@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>公交线网优化分析平台 — ArcGIS Online</title>
+
+  <!-- ArcGIS Maps SDK for JavaScript 4.34 -->
+  <link rel="stylesheet" href="https://js.arcgis.com/4.34/esri/themes/dark/main.css" />
+  <script src="https://js.arcgis.com/4.34/"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      font-family: "Avenir Next", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      background: #0f1117;
+      color: #e6e8ef;
+    }
+
+    /* ===== Header ===== */
+    .app-header {
+      height: 56px;
+      background: linear-gradient(90deg, #0d1b2a 0%, #1b263b 50%, #0d1b2a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      border-bottom: 1px solid #2a3b55;
+      z-index: 10;
+      position: relative;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .header-logo {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #0077be, #00a8e8);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 12px; color: #fff;
+    }
+
+    .header-title {
+      font-size: 17px; font-weight: 600;
+      color: #e6e8ef; letter-spacing: 0.3px;
+    }
+
+    .header-tag {
+      font-size: 11px; color: #8b92a8;
+      padding: 2px 10px;
+      border: 1px solid #2a3b55;
+      border-radius: 12px;
+      margin-left: 8px;
+    }
+
+    .header-right {
+      display: flex; align-items: center; gap: 16px;
+    }
+
+    .header-stat {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; color: #8b92a8;
+      background: rgba(0,120,212,0.08);
+      padding: 5px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(0,120,212,0.15);
+    }
+
+    .header-stat b { color: #e6e8ef; font-weight: 600; }
+
+    /* ===== Body ===== */
+    .app-body {
+      display: flex;
+      height: calc(100vh - 56px);
+    }
+
+    /* ===== Sidebar ===== */
+    .sidebar {
+      width: 350px;
+      background: #121520;
+      border-right: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 5;
+    }
+
+    .panel-section {
+      padding: 16px 20px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .panel-title {
+      font-size: 12px; font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .panel-title::before {
+      content: '';
+      width: 3px; height: 14px;
+      background: linear-gradient(180deg, #0077be, #00a8e8);
+      border-radius: 2px;
+    }
+
+    /* Route list */
+    .route-item {
+      display: flex; align-items: center;
+      padding: 9px 12px;
+      border-radius: 8px;
+      margin-bottom: 5px;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid transparent;
+    }
+
+    .route-item:hover {
+      background: rgba(255,255,255,0.04);
+      border-color: rgba(0,120,212,0.2);
+    }
+
+    .route-item.off { opacity: 0.35; }
+
+    .route-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      margin-right: 10px;
+      flex-shrink: 0;
+      box-shadow: 0 0 6px currentColor;
+    }
+
+    .route-info { flex: 1; min-width: 0; }
+    .route-name { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+    .route-desc { font-size: 11px; color: #475569; margin-top: 2px; }
+
+    /* Tools */
+    .tool-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .tool-btn {
+      display: flex; flex-direction: column;
+      align-items: center; gap: 5px;
+      padding: 12px 6px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid #1e293b;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .tool-btn:hover {
+      border-color: rgba(0,120,212,0.3);
+      color: #94a3b8;
+    }
+
+    .tool-btn.on {
+      background: rgba(0,120,212,0.12);
+      border-color: #0077be;
+      color: #38bdf8;
+    }
+
+    .tool-btn svg {
+      width: 20px; height: 20px;
+      fill: currentColor;
+    }
+
+    .range-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.02);
+      border-radius: 8px;
+      display: none;
+    }
+
+    .range-box.show { display: block; }
+
+    .range-label {
+      display: flex; justify-content: space-between;
+      font-size: 12px; color: #64748b;
+      margin-bottom: 6px;
+    }
+
+    .range-label b { color: #38bdf8; }
+
+    input[type="range"] {
+      width: 100%; height: 4px;
+      border-radius: 2px;
+      background: #1e293b;
+      outline: none; -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #0077be;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0,120,212,0.4);
+    }
+
+    /* Suggestion cards */
+    .card {
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      line-height: 1.6;
+      border-left: 3px solid;
+    }
+
+    .card.warn {
+      background: rgba(239,68,68,0.06);
+      border-left-color: #ef4444;
+    }
+
+    .card.info {
+      background: rgba(245,158,11,0.06);
+      border-left-color: #f59e0b;
+    }
+
+    .card.ok {
+      background: rgba(34,197,94,0.06);
+      border-left-color: #22c55e;
+    }
+
+    .card h4 {
+      font-size: 12px; font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .card.warn h4 { color: #f87171; }
+    .card.info h4 { color: #fbbf24; }
+    .card.ok h4 { color: #4ade80; }
+
+    .card p { color: #64748b; margin: 0; }
+
+    /* ===== Map ===== */
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #viewDiv { width: 100%; height: 100%; }
+
+    /* Metrics float */
+    .metrics-float {
+      position: absolute;
+      top: 14px; right: 14px;
+      width: 250px;
+      background: rgba(15,17,23,0.96);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      border: 1px solid #1e293b;
+      padding: 16px;
+      z-index: 50;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+    }
+
+    .metrics-float h3 {
+      font-size: 13px; font-weight: 600;
+      color: #e2e8f0;
+      margin: 0 0 12px 0;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .metrics-float h3 svg {
+      width: 14px; height: 14px;
+      fill: #0077be;
+    }
+
+    .metric-row {
+      display: flex; justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .metric-row:last-child { border-bottom: none; }
+    .metric-label { font-size: 12px; color: #475569; }
+    .metric-value { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+    .metric-value.good { color: #4ade80; }
+    .metric-value.warn { color: #fbbf24; }
+    .metric-value.bad { color: #f87171; }
+
+    /* Loading */
+    .loading {
+      position: absolute; inset: 0;
+      background: rgba(15,17,23,0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      transition: opacity 0.4s;
+    }
+
+    .loading.hide { opacity: 0; pointer-events: none; }
+
+    .loading-spin {
+      width: 40px; height: 40px;
+      border: 3px solid rgba(0,120,212,0.12);
+      border-top-color: #0077be;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .loading-txt {
+      color: #475569;
+      font-size: 13px;
+      margin-top: 14px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Legend note */
+    .legend-note {
+      position: absolute;
+      bottom: 14px; left: 14px;
+      background: rgba(15,17,23,0.92);
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 11px;
+      color: #475569;
+      z-index: 50;
+      max-width: 320px;
+      line-height: 1.6;
+    }
+
+    .legend-note code {
+      background: rgba(0,120,212,0.1);
+      color: #38bdf8;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 10px;
+    }
+
+    /* Popup */
+    .esri-popup__content { font-size: 13px; }
+
+    @media (max-width: 768px) {
+      .sidebar { position: absolute; left: -350px; transition: left 0.3s; height: 100%; }
+      .sidebar.open { left: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="header-left">
+    <div class="header-logo">AO</div>
+    <span class="header-title">公交线网优化分析平台</span>
+    <span class="header-tag">ArcGIS Online</span>
+  </div>
+  <div class="header-right">
+    <div class="header-stat">
+      <span>线路 <b>12</b> 条</span>
+    </div>
+    <div class="header-stat">
+      <span>站点 <b>86</b> 个</span>
+    </div>
+    <div class="header-stat">
+      <span>日均客流 <b>12.8万</b></span>
+    </div>
+  </div>
+</div>
+
+<div class="app-body">
+  <aside class="sidebar">
+    <div class="panel-section">
+      <div class="panel-title">公交线路</div>
+      <div id="routeList"></div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">分析工具</div>
+      <div class="tool-grid">
+        <div class="tool-btn" id="btnCov" onclick="toggleCoverage()">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
+          <span>覆盖分析</span>
+        </div>
+        <div class="tool-btn" id="btnHeat" onclick="toggleHeatmap()">
+          <svg viewBox="0 0 24 24"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg>
+          <span>客流热力</span>
+        </div>
+        <div class="tool-btn" id="btnBlind" onclick="toggleBlindZones()">
+          <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5z"/></svg>
+          <span>盲区检测</span>
+        </div>
+        <div class="tool-btn" id="btnOD" onclick="toggleOD()">
+          <svg viewBox="0 0 24 24"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2z"/></svg>
+          <span>OD分析</span>
+        </div>
+      </div>
+      <div class="range-box" id="covRange">
+        <div class="range-label"><span>服务半径</span><b id="radVal">500 米</b></div>
+        <input type="range" min="200" max="1000" value="500" id="radSlide" oninput="updateRadius(this.value)">
+      </div>
+    </div>
+
+    <div class="panel-section" style="flex:1; overflow-y:auto;">
+      <div class="panel-title">优化建议</div>
+      <div id="suggestions"></div>
+    </div>
+  </aside>
+
+  <div class="map-wrap">
+    <div id="viewDiv"></div>
+
+    <div class="metrics-float">
+      <h3>
+        <svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2z"/></svg>
+        线网评估指标
+      </h3>
+      <div class="metric-row"><span class="metric-label">站点覆盖率</span><span class="metric-value" id="covRate">68.5%</span></div>
+      <div class="metric-row"><span class="metric-label">平均站距</span><span class="metric-value">720 米</span></div>
+      <div class="metric-row"><span class="metric-label">线路重复系数</span><span class="metric-value warn" id="repRate">2.35</span></div>
+      <div class="metric-row"><span class="metric-label">非直线系数</span><span class="metric-value">1.42</span></div>
+      <div class="metric-row"><span class="metric-label">盲区面积</span><span class="metric-value bad" id="blindMet">4.2 km²</span></div>
+      <div class="metric-row"><span class="metric-label">换乘便利性</span><span class="metric-value good">良好</span></div>
+    </div>
+
+    <div class="legend-note">
+      <strong>当前模式：</strong>模拟数据（GraphicsLayer）<br>
+      如需接入 ArcGIS Online 真实数据，将代码中 <code>GraphicsLayer</code> 替换为 <code>FeatureLayer</code>，填入你的 Hosted Feature Service URL。
+    </div>
+
+    <div class="loading" id="loader">
+      <div class="loading-spin"></div>
+      <div class="loading-txt">正在加载 ArcGIS 地图引擎...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+require([
+  "esri/Map",
+  "esri/views/MapView",
+  "esri/layers/GraphicsLayer",
+  "esri/Graphic",
+  "esri/geometry/geometryEngine",
+  "esri/geometry/Point",
+  "esri/geometry/Polyline",
+  "esri/symbols/SimpleLineSymbol",
+  "esri/symbols/SimpleMarkerSymbol",
+  "esri/symbols/SimpleFillSymbol",
+  "esri/Color",
+  "esri/widgets/Legend",
+  "esri/widgets/ScaleBar",
+  "esri/widgets/Home",
+  "esri/widgets/Search",
+  "esri/widgets/Expand",
+  "esri/widgets/BasemapToggle"
+], function(
+  Map, MapView, GraphicsLayer, Graphic, geometryEngine,
+  Point, Polyline,
+  SimpleLineSymbol, SimpleMarkerSymbol, SimpleFillSymbol, Color,
+  Legend, ScaleBar, Home, Search, Expand, BasemapToggle
+) {
+
+  // ==================== 数据 ====================
+  const routes = [
+    { id:1, name:'1路', type:'main', color:'#ef4444', start:'火车站', end:'人民广场',
+      path:[[121.455,31.245],[121.460,31.240],[121.465,31.235],[121.470,31.233],[121.475,31.230],[121.480,31.228]] },
+    { id:2, name:'2路', type:'main', color:'#ef4444', start:'外滩', end:'静安寺',
+      path:[[121.490,31.240],[121.485,31.238],[121.480,31.235],[121.475,31.233],[121.470,31.230],[121.465,31.228],[121.460,31.225]] },
+    { id:3, name:'3路', type:'branch', color:'#22c55e', start:'徐家汇', end:'陆家嘴',
+      path:[[121.435,31.195],[121.445,31.200],[121.455,31.205],[121.465,31.210],[121.475,31.215],[121.485,31.220],[121.495,31.225],[121.505,31.230]] },
+    { id:4, name:'5路', type:'branch', color:'#22c55e', start:'虹桥', end:'中山公园',
+      path:[[121.400,31.200],[121.410,31.205],[121.420,31.210],[121.430,31.215],[121.440,31.220],[121.450,31.225]] },
+    { id:5, name:'10路', type:'micro', color:'#38bdf8', start:'新天地', end:'豫园',
+      path:[[121.475,31.220],[121.480,31.222],[121.485,31.225],[121.490,31.228],[121.495,31.230]] },
+    { id:6, name:'12路', type:'main', color:'#ef4444', start:'五角场', end:'南京路',
+      path:[[121.510,31.250],[121.505,31.245],[121.500,31.240],[121.495,31.235],[121.490,31.233],[121.485,31.230]] },
+    { id:7, name:'15路', type:'branch', color:'#22c55e', start:'浦东大道', end:'世纪公园',
+      path:[[121.520,31.235],[121.525,31.230],[121.530,31.225],[121.535,31.220],[121.540,31.215]] },
+    { id:8, name:'18路', type:'micro', color:'#38bdf8', start:'老西门', end:'打浦桥',
+      path:[[121.475,31.215],[121.480,31.213],[121.485,31.210],[121.490,31.208]] },
+    { id:9, name:'20路', type:'main', color:'#ef4444', start:'宝山', end:'虹口足球场',
+      path:[[121.480,31.260],[121.475,31.255],[121.470,31.250],[121.465,31.245],[121.460,31.240]] },
+    { id:10, name:'25路', type:'branch', color:'#22c55e', start:'漕河泾', end:'上海南站',
+      path:[[121.420,31.170],[121.425,31.175],[121.430,31.180],[121.435,31.185]] },
+    { id:11, name:'28路', type:'micro', color:'#38bdf8', start:'张江', end:'金桥',
+      path:[[121.600,31.200],[121.595,31.205],[121.590,31.210],[121.585,31.215]] },
+    { id:12, name:'33路', type:'branch', color:'#22c55e', start:'杨浦大桥', end:'控江路',
+      path:[[121.540,31.245],[121.535,31.248],[121.530,31.250],[121.525,31.252]] }
+  ];
+
+  const stops = [];
+  routes.forEach(r => {
+    r.path.forEach((pt, idx) => {
+      stops.push({
+        routeId: r.id,
+        name: r.name + ' - ' + r.start + '方向第' + (idx+1) + '站',
+        lon: pt[0] + (Math.random()-0.5)*0.002,
+        lat: pt[1] + (Math.random()-0.5)*0.002
+      });
+    });
+  });
+
+  const blindZones = [
+    { lon:121.510, lat:31.215, name:'花木片区', area:'0.8 km²' },
+    { lon:121.450, lat:31.185, name:'梅陇片区', area:'1.2 km²' },
+    { lon:121.420, lat:31.240, name:'真如片区', area:'0.9 km²' },
+    { lon:121.520, lat:31.195, name:'南码头片区', area:'1.3 km²' }
+  ];
+
+  // ==================== 地图 ====================
+  const routeLayer = new GraphicsLayer({ title:'公交线路' });
+  const stopLayer = new GraphicsLayer({ title:'公交站点' });
+  const covLayer = new GraphicsLayer({ title:'覆盖范围', visible:false });
+  const heatLayer = new GraphicsLayer({ title:'客流热力', visible:false });
+  const blindLayer = new GraphicsLayer({ title:'覆盖盲区', visible:false });
+  const odLayer = new GraphicsLayer({ title:'OD客流', visible:false });
+
+  const map = new Map({
+    basemap: 'dark-gray-vector',
+    layers: [heatLayer, covLayer, blindLayer, odLayer, routeLayer, stopLayer]
+  });
+
+  const view = new MapView({
+    container: 'viewDiv',
+    map: map,
+    center: [121.4737, 31.2304],
+    zoom: 12,
+    constraints: { minZoom:10, maxZoom:16 },
+    popup: { dockEnabled:true, dockOptions:{ buttonEnabled:false, breakpoint:false, position:'top-right' } }
+  });
+
+  // ==================== 绘制 ====================
+  function drawRoutes() {
+    routes.forEach(r => {
+      const line = new Polyline({ paths:[r.path] });
+      routeLayer.add(new Graphic({
+        geometry: line,
+        symbol: new SimpleLineSymbol({ color:r.color, width: r.type==='main'?4:r.type==='branch'?3:2 }),
+        attributes: { routeId:r.id, name:r.name, type:r.type, start:r.start, end:r.end, stops:r.path.length },
+        popupTemplate: { title:'{name}', content:'类型：{type}<br>起点：{start}<br>终点：{end}<br>站点数：{stops}' }
+      }));
+    });
+  }
+
+  function drawStops() {
+    stops.forEach(s => {
+      const pt = new Point({ longitude:s.lon, latitude:s.lat });
+      stopLayer.add(new Graphic({
+        geometry: pt,
+        symbol: new SimpleMarkerSymbol({ style:'circle', color:'#1e293b', size:7, outline:{ color:'#fff', width:1.5 } }),
+        attributes: { name:s.name, route:routes.find(r=>r.id===s.routeId)?.name||'', dailyFlow:Math.floor(Math.random()*3000+500) },
+        popupTemplate: { title:'{name}', content:'所属线路：{route}<br>日均客流：{dailyFlow} 人次' }
+      }));
+    });
+  }
+
+  // ==================== 线路列表 ====================
+  const active = new Set(routes.map(r=>r.id));
+
+  function renderList() {
+    const el = document.getElementById('routeList');
+    el.innerHTML = '';
+    routes.forEach(r => {
+      const item = document.createElement('div');
+      item.className = 'route-item';
+      item.dataset.id = r.id;
+      item.innerHTML = '<div class="route-dot" style="background:'+r.color+';"></div><div class="route-info"><div class="route-name">'+r.name+'</div><div class="route-desc">'+r.start+' → '+r.end+'</div></div>';
+      item.onclick = () => toggleRoute(r.id, item);
+      el.appendChild(item);
+    });
+  }
+
+  function toggleRoute(id, el) {
+    if (active.has(id)) { active.delete(id); el.classList.add('off'); }
+    else { active.add(id); el.classList.remove('off'); }
+    routeLayer.graphics.forEach(g => { g.visible = active.has(g.attributes.routeId); });
+    stopLayer.graphics.forEach(g => {
+      const rid = routes.find(r => r.name === g.attributes.route)?.id;
+      g.visible = rid && active.has(rid);
+    });
+    if (showCov) refreshCov();
+  }
+
+  // ==================== 覆盖分析 ====================
+  let showCov = false, covRadius = 500;
+
+  window.toggleCoverage = function() {
+    showCov = !showCov;
+    document.getElementById('btnCov').classList.toggle('on', showCov);
+    document.getElementById('covRange').classList.toggle('show', showCov);
+    covLayer.visible = showCov;
+    if (showCov) refreshCov(); else covLayer.removeAll();
+  };
+
+  window.updateRadius = function(v) {
+    covRadius = parseInt(v);
+    document.getElementById('radVal').textContent = v + ' 米';
+    if (showCov) refreshCov();
+  };
+
+  function refreshCov() {
+    covLayer.removeAll();
+    stopLayer.graphics.forEach(g => {
+      if (!g.visible) return;
+      const buf = geometryEngine.geodesicBuffer(g.geometry, covRadius, 'meters');
+      covLayer.add(new Graphic({
+        geometry: buf,
+        symbol: new SimpleFillSymbol({
+          color: new Color([56,189,248,0.06]),
+          outline: { color: new Color([56,189,248,0.25]), width:1 }
+        })
+      }));
+    });
+  }
+
+  // ==================== 热力 ====================
+  let showHeat = false;
+  window.toggleHeatmap = function() {
+    showHeat = !showHeat;
+    document.getElementById('btnHeat').classList.toggle('on', showHeat);
+    heatLayer.visible = showHeat; heatLayer.removeAll();
+    if (showHeat) {
+      for (let i=0; i<250; i++) {
+        const b = stops[Math.floor(Math.random()*stops.length)];
+        const pt = new Point({ longitude:b.lon+(Math.random()-0.5)*0.018, latitude:b.lat+(Math.random()-0.5)*0.018 });
+        const inten = Math.random();
+        let col, sz;
+        if (inten>0.7) { col=[239,68,68,0.45]; sz=14; }
+        else if (inten>0.4) { col=[245,158,11,0.4]; sz=10; }
+        else { col=[250,204,21,0.35]; sz=7; }
+        heatLayer.add(new Graphic({
+          geometry: pt,
+          symbol: new SimpleMarkerSymbol({ style:'circle', color:col, size:sz, outline:{ color:'transparent', width:0 } })
+        }));
+      }
+    }
+  };
+
+  // ==================== 盲区 ====================
+  let showBlind = false;
+  window.toggleBlindZones = function() {
+    showBlind = !showBlind;
+    document.getElementById('btnBlind').classList.toggle('on', showBlind);
+    blindLayer.visible = showBlind; blindLayer.removeAll();
+    if (showBlind) {
+      blindZones.forEach(z => {
+        const pt = new Point({ longitude:z.lon, latitude:z.lat });
+        const buf = geometryEngine.geodesicBuffer(pt, 800, 'meters');
+        blindLayer.add(new Graphic({
+          geometry: buf,
+          symbol: new SimpleFillSymbol({
+            color: new Color([239,68,68,0.1]),
+            outline: { color: new Color([239,68,68,0.6]), width:2, style:'dash' }
+          }),
+          attributes: { name:z.name, area:z.area },
+          popupTemplate: { title:'覆盖盲区', content:'片区：{name}<br>盲区面积：{area}<br>建议：增设微循环线路或调整现有站点布局' }
+        }));
+        blindLayer.add(new Graphic({
+          geometry: pt,
+          symbol: new SimpleMarkerSymbol({ style:'diamond', color:'#ef4444', size:12, outline:{ color:'#fff', width:2 } })
+        }));
+      });
+    }
+  };
+
+  // ==================== OD ====================
+  let showOD = false;
+  window.toggleOD = function() {
+    showOD = !showOD;
+    document.getElementById('btnOD').classList.toggle('on', showOD);
+    odLayer.visible = showOD; odLayer.removeAll();
+    if (showOD) {
+      for (let i=0; i<40; i++) {
+        const f = stops[Math.floor(Math.random()*stops.length)];
+        let t = stops[Math.floor(Math.random()*stops.length)];
+        while (t===f) t = stops[Math.floor(Math.random()*stops.length)];
+        const vol = Math.floor(Math.random()*500+50);
+        const line = new Polyline({ paths:[[[f.lon,f.lat],[t.lon,t.lat]]] });
+        odLayer.add(new Graphic({
+          geometry: line,
+          symbol: new SimpleLineSymbol({ color: new Color([139,92,246,0.35]), width: Math.max(1, vol/80) })
+        }));
+      }
+    }
+  };
+
+  // ==================== 建议 ====================
+  function renderSugg() {
+    const el = document.getElementById('suggestions');
+    const list = [
+      { t:'warn', title:'覆盖盲区需关注', text:'花木、梅陇、真如、南码头 4 个片区存在公交服务盲区，建议增设微循环线路或调整现有站点布局。' },
+      { t:'info', title:'线路重复度偏高', text:'1路与2路在南京路-人民广场段重复系数达3.2，建议整合运力或差异化发车间隔。' },
+      { t:'ok', title:'主干线运行良好', text:'12路、20路准点率超过92%，载客均衡，可保持现有运营方案。' },
+      { t:'warn', title:'高峰期运力不足', text:'3路早高峰断面客流达4200人次/小时，建议高峰期间缩短发车间隔至5分钟。' }
+    ];
+    el.innerHTML = list.map(s => '<div class="card '+s.t+'"><h4>'+s.title+'</h4><p>'+s.text+'</p></div>').join('');
+  }
+
+  // ==================== Widgets ====================
+  function addWidgets() {
+    view.ui.add(new Home({ view: view }), 'top-left');
+    view.ui.add(new Search({ view: view }), 'top-left');
+    view.ui.add(new Expand({ view: view, content: new Legend({ view: view, layerInfos:[
+      { layer: routeLayer, title:'公交线路' },
+      { layer: stopLayer, title:'公交站点' },
+      { layer: covLayer, title:'覆盖范围' },
+      { layer: blindLayer, title:'覆盖盲区' }
+    ]}), expanded: false }), 'bottom-left');
+    view.ui.add(new BasemapToggle({ view: view, nextBasemap: 'streets-navigation-vector' }), 'bottom-right');
+    view.ui.add(new ScaleBar({ view: view, unit:'metric' }), 'bottom-right');
+  }
+
+  // ==================== 动态指标 ====================
+  setInterval(() => {
+    const cov = (68 + Math.random()*4).toFixed(1);
+    const el = document.getElementById('covRate');
+    el.textContent = cov + '%';
+    el.className = 'metric-value ' + (cov > 70 ? 'good' : 'warn');
+  }, 6000);
+
+  // ==================== 启动 ====================
+  drawRoutes();
+  drawStops();
+  renderList();
+  renderSugg();
+
+  view.when(() => {
+    addWidgets();
+    document.getElementById('loader').classList.add('hide');
+  });
+
+});
+</script>
+</body>
+</html>
